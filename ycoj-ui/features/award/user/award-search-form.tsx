@@ -7,7 +7,7 @@ import { Input } from '@/shared/components/ui/input';
 import { LoaderCircle, Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState, useTransition } from 'react';
+import { useTransition } from 'react';
 
 type Props = {
   defaultName: string;
@@ -19,23 +19,18 @@ export default function AwardSearchForm({ defaultName, defaultSchool }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [name, setName] = useState(defaultName);
-  const [school, setSchool] = useState(defaultSchool);
   const [pending, startTransition] = useTransition();
-
-  useEffect(() => {
-    setName(defaultName);
-    setSchool(defaultSchool);
-  }, [defaultName, defaultSchool]);
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmedName = name.trim();
-    if (!trimmedName) return;
+    const formData = new FormData(event.currentTarget);
+    const name = String(formData.get('name') ?? '').trim();
+    if (!name) return;
+    const school = String(formData.get('school') ?? '').trim();
     const params = new URLSearchParams(searchParams.toString());
     params.delete('page');
-    params.set('name', trimmedName);
-    params.set('school', school.trim());
+    params.set('name', name);
+    params.set('school', school);
     startTransition(() => router.push(`${pathname}?${params.toString()}`));
   };
 
@@ -51,12 +46,13 @@ export default function AwardSearchForm({ defaultName, defaultSchool }: Props) {
           <FieldContent>
             <Input
               id="award-search-name"
-              value={name}
+              name="name"
+              defaultValue={defaultName}
+              required
               maxLength={64}
               autoComplete="off"
               disabled={pending}
               placeholder={t('searchNamePlaceholder')}
-              onChange={(event) => setName(event.target.value)}
             />
           </FieldContent>
         </Field>
@@ -67,15 +63,15 @@ export default function AwardSearchForm({ defaultName, defaultSchool }: Props) {
           <FieldContent>
             <AwardSchoolAutoComplete
               id="award-search-school"
-              value={school}
-              onValueChange={setSchool}
+              name="school"
+              defaultValue={defaultSchool}
               disabled={pending}
               placeholder={t('searchSchoolPlaceholder')}
               ariaLabel={t('searchSchool')}
             />
           </FieldContent>
         </Field>
-        <Button type="submit" disabled={pending || !name.trim()}>
+        <Button type="submit" disabled={pending}>
           {pending ? <LoaderCircle className="animate-spin" /> : <Search />}
           {pending ? t('searching') : t('search')}
         </Button>

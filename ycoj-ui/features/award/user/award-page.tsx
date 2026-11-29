@@ -104,6 +104,7 @@ export default function AwardPage({ data }: { data: AwardPageData }) {
       ) : (
         <>
           <AwardSearchForm
+            key={`${data.filterName}\u0000${data.filterSchool}`}
             defaultName={data.filterName || data.realName}
             defaultSchool={data.filterSchool}
           />
