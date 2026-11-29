@@ -1,6 +1,8 @@
 'use client';
 
+import AwardIdentityForm from './award-identity-form';
 import AwardRecords from './award-records';
+import AwardSearchForm from './award-search-form';
 import ClientApis from '@/api/client/method';
 import Pagination from '@/shared/components/pagination';
 import {
@@ -9,7 +11,6 @@ import {
   AlertTitle,
 } from '@/shared/components/ui/alert';
 import { Button } from '@/shared/components/ui/button';
-import { Checkbox } from '@/shared/components/ui/checkbox';
 import {
   Table,
   TableBody,
@@ -22,15 +23,13 @@ import type { AwardPageData } from '@/shared/types/award';
 import { Award, LoaderCircle, ShieldAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
 export default function AwardPage({ data }: { data: AwardPageData }) {
   const t = useTranslations('award');
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const [submitting, setSubmitting] = useState<number | null>(null);
   const bind = async (id: number) => {
     setSubmitting(id);
@@ -87,81 +86,94 @@ export default function AwardPage({ data }: { data: AwardPageData }) {
           <Award className="size-5" />
           {t('title')}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {t('matching', {
-            name: data.realName ?? '',
-            school: data.school || t('yourSchool'),
-          })}
-        </p>
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={data.showingOthers ?? false}
-            onCheckedChange={(checked) => {
-              const params = new URLSearchParams(searchParams.toString());
-              params.delete('page');
-              if (checked === true) params.set('others', '1');
-              else params.delete('others');
-              router.push(`${pathname}?${params.toString()}`);
-            }}
-          />
-          {t('showOthers')}
-        </label>
+        <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
       </header>
-      <div className="rounded-lg border overflow-x-auto">
-        {contestants.length ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('name')}</TableHead>
-                <TableHead>{t('latestSchool')}</TableHead>
-                <TableHead>{t('schools')}</TableHead>
-                <TableHead>{t('level')}</TableHead>
-                <TableHead>{t('awards')}</TableHead>
-                <TableHead>{t('contests')}</TableHead>
-                <TableHead className="text-right">{t('actions')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {contestants.map((row) => (
-                <TableRow key={row._id}>
-                  <TableCell>{row.name}</TableCell>
-                  <TableCell>{row.latestSchool}</TableCell>
-                  <TableCell>{row.schools.join(' / ')}</TableCell>
-                  <TableCell>{row.ccfLevel}</TableCell>
-                  <TableCell>{row.recordCount}</TableCell>
-                  <TableCell>
-                    {(data.previews?.[row._id] ?? [])
-                      .slice(0, 3)
-                      .map((record) => `${record.contestName} ${record.award}`)
-                      .join(' · ') || '-'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {row.uid ? (
-                      <span className="text-sm text-muted-foreground">
-                        {t('alreadyCertified')}
-                      </span>
-                    ) : (
-                      <Button
-                        size="sm"
-                        disabled={submitting !== null}
-                        onClick={() => bind(row._id)}
-                      >
-                        {submitting === row._id && (
-                          <LoaderCircle className="animate-spin" />
+      {data.canSupplementRealname && (
+        <AwardIdentityForm
+          key={`${data.realName}\u0000${data.school}`}
+          defaultRealName={data.realName}
+          defaultSchool={data.school}
+        />
+      )}
+      {data.needsRealname ? (
+        <Alert>
+          <ShieldAlert />
+          <AlertTitle>{t('identityRequiredTitle')}</AlertTitle>
+          <AlertDescription>{t('identityRequired')}</AlertDescription>
+        </Alert>
+      ) : (
+        <>
+          <AwardSearchForm
+            defaultName={data.filterName || data.realName}
+            defaultSchool={data.filterSchool}
+          />
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-medium">{t('results')}</h2>
+            <span className="text-sm text-muted-foreground">
+              {t('resultCount', { count: data.count })}
+            </span>
+          </div>
+          <div className="rounded-lg border overflow-x-auto">
+            {contestants.length ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('name')}</TableHead>
+                    <TableHead>{t('latestSchool')}</TableHead>
+                    <TableHead>{t('schools')}</TableHead>
+                    <TableHead>{t('level')}</TableHead>
+                    <TableHead>{t('awards')}</TableHead>
+                    <TableHead>{t('contests')}</TableHead>
+                    <TableHead className="text-right">{t('actions')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {contestants.map((row) => (
+                    <TableRow key={row._id}>
+                      <TableCell>{row.name}</TableCell>
+                      <TableCell>{row.latestSchool}</TableCell>
+                      <TableCell>{row.schools.join(' / ')}</TableCell>
+                      <TableCell>{row.ccfLevel}</TableCell>
+                      <TableCell>{row.recordCount}</TableCell>
+                      <TableCell>
+                        {(data.previews?.[row._id] ?? [])
+                          .slice(0, 3)
+                          .map(
+                            (record) => `${record.contestName} ${record.award}`
+                          )
+                          .join(' · ') || '-'}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {row.uid ? (
+                          <span className="text-sm text-muted-foreground">
+                            {t('alreadyCertified')}
+                          </span>
+                        ) : (
+                          <Button
+                            size="sm"
+                            disabled={submitting !== null}
+                            onClick={() => bind(row._id)}
+                          >
+                            {submitting === row._id && (
+                              <LoaderCircle className="animate-spin" />
+                            )}
+                            {t('bind')}
+                          </Button>
                         )}
-                        {t('bind')}
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <p className="p-6 text-sm text-muted-foreground">{t('noMatches')}</p>
-        )}
-      </div>
-      <Pagination page={data.page} totalPages={data.numPages} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p className="p-6 text-sm text-muted-foreground">
+                {t('noMatches')}
+              </p>
+            )}
+          </div>
+          <Pagination page={data.page} totalPages={data.numPages} />
+        </>
+      )}
     </div>
   );
 }

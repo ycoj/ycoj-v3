@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('awardCertification') };
 }
 
-type SearchParams = { page?: string; others?: string };
+type SearchParams = { page?: string; name?: string; school?: string };
 
 export default async function HomeAwardPage({
   searchParams: searchParamsPromise,
@@ -17,9 +17,10 @@ export default async function HomeAwardPage({
 }) {
   const params = await searchParamsPromise;
   const page = Math.max(1, Number.parseInt(params.page ?? '1', 10) || 1);
-  const data = await ServerApis.Award.getAwardPage(
+  const data = await ServerApis.Award.getAwardPage({
     page,
-    params.others === '1' || params.others === 'true'
-  );
+    ...(params.name ? { name: params.name } : {}),
+    ...(params.school !== undefined ? { school: params.school } : {}),
+  });
   return <AwardPage data={data} />;
 }

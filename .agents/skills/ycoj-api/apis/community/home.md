@@ -53,7 +53,10 @@ Description: submit or update the caller’s real-name application. GET `type Qu
 Description: show the caller’s latest verification status and remaining grace, if any. Request `type Query={}`, example `GET /home/realname/result`. Response `HTML`, or redirect to `/home/realname` when no application exists. Requires profile privilege.
 
 ## `GET|POST /home/award`
-Description: bind imported CCF/NOI awards to the caller after real-name approval. GET `type Query={others?:boolean;page?:number}`, example `GET /home/award?others=1`. Response `HTML`. POST `type Input={oierId:number}`, example `{"oierId":12}`, response `Redirect`, example `{"url":"/home/award"}`. Requires profile privilege and an approved real name. See [Award certification](../award/user.md).
+Description: search and bind imported CCF/NOI awards. GET `type Query={name?:string;school?:string;page?:number}`, example `GET /home/award?name=张三&school=第一中学`. Response `HTML` or the documented award page payload. POST bind `type Input={oierId:number}`, example `{"oierId":12}`, response `Redirect`, example `{"url":"/home/award"}`. POST `type Realname={operation:"realname";realName:string;school:string}` saves a super administrator’s own award real-name information. Requires profile privilege; binding requires an approved real name (super administrators may supply one without review). See [Award certification](../award/user.md).
+
+## `GET /home/award/schools`
+Description: autocomplete official school names from the award database by case-insensitive substring. Request `type Query={q?:string}`, example `GET /home/award/schools?q=师大附中`. Response `{schools:Array<{name:string;province:string;city:string}>}`. Requires profile privilege. See [Award certification](../award/user.md).
 
 ## `GET|POST /home/messages`
 Description: view/manage private messages. GET `type Query={}`, response `HTML`. POST `type Input={operation?:string;messageId?:string;content?:string}`, example `{"operation":"delete","messageId":"66aa66aa66aa66aa66aa66aa"}`, response `Redirect`, example `{"url":"/home/messages"}`. Requires profile privilege. Each dialogue's `udoc` is the counterpart's public user object plus `avatarUrl`, so it also carries the caller-visible `contestRating` summary described in [Public user summary](../contest/rating.md#public-user-summary).

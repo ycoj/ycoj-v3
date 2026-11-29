@@ -1,4 +1,5 @@
 /* eslint-disable no-await-in-loop */
+import { escapeRegExp } from 'lodash';
 import { Collection, Filter, ObjectId } from 'mongodb';
 import type { Context } from '../context';
 import {
@@ -502,27 +503,52 @@ export async function unbindByUid(uid: number) {
 export interface CandidateQuery {
     name: string;
     school: string;
-    others: boolean;
     page: number;
     pageSize: number;
 }
 
 export async function findCandidates(query: CandidateQuery) {
-    const index = await getSchoolAliasIndex();
+    if (!query.name) {
+        return {
+            docs: [],
+            count: 0,
+            numPages: 1,
+        };
+    }
     const all = await coll.find({ name: query.name }).sort({ ccfLevel: -1, _id: 1 }).toArray();
-    const preferred = all.filter((o) => schoolsMatchCanonical(o, query.school, index));
-    const rest = all.filter((o) => !schoolsMatchCanonical(o, query.school, index));
-    const showingOthers = query.others || !preferred.length;
-    const list = showingOthers ? [...preferred, ...rest] : preferred;
+    let list = all;
+    if (query.school) {
+        const index = await getSchoolAliasIndex();
+        list = all.filter((o) => schoolsMatchCanonical(o, query.school, index));
+    }
     const start = (query.page - 1) * query.pageSize;
     return {
         docs: list.slice(start, start + query.pageSize),
         count: list.length,
         numPages: Math.max(1, Math.ceil(list.length / query.pageSize)),
-        preferredCount: preferred.length,
-        othersCount: rest.length,
-        showingOthers,
     };
+}
+
+export interface OierSchoolSummary {
+    name: string;
+    province: string;
+    city: string;
+}
+
+export async function searchSchools(query: string, limit = 20): Promise<OierSchoolSummary[]> {
+    const keyword = query.trim();
+    if (!keyword) return [];
+    const regex = new RegExp(escapeRegExp(keyword), 'i');
+    const filter: Filter<OierSchoolDoc> = {
+        name: { $ne: '' },
+        $or: [{ name: { $regex: regex } }, { aliases: { $elemMatch: { $regex: regex } } }],
+    };
+    return schoolColl.find(filter).project<OierSchoolSummary>({
+        _id: 0,
+        name: 1,
+        province: 1,
+        city: 1,
+    }).sort({ name: 1 }).limit(Math.max(1, Math.min(limit, 50))).toArray();
 }
 
 export async function paginateBound(
@@ -565,6 +591,7 @@ global.Hydro.model.oier = {
     paginateBound,
     replaceAll,
     restoreUidIfUnbound,
+    searchSchools,
     unbindByUid,
     apply,
 };

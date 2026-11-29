@@ -1,9 +1,15 @@
 import { alova } from '@/api/server';
 import type { AwardManageData, AwardPageData } from '@/shared/types/award';
 
-export const getAwardPage = (page = 1, others = false) =>
+export type AwardPageQuery = {
+  page?: number;
+  name?: string;
+  school?: string;
+};
+
+export const getAwardPage = (query: AwardPageQuery = {}) =>
   alova.Get<AwardPageData>('/home/award', {
-    params: { page, ...(others ? { others: '1' } : {}) },
+    params: query,
   });
 
 export const getAwardManagement = (page = 1, uname = '') =>
