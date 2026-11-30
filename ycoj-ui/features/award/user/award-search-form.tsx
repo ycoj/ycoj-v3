@@ -40,22 +40,7 @@ export default function AwardSearchForm({ defaultName, defaultSchool }: Props) {
       onSubmit={submit}
       data-llm-visible="true"
     >
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] md:items-end">
-        <Field>
-          <FieldLabel htmlFor="award-search-name">{t('searchName')}</FieldLabel>
-          <FieldContent>
-            <Input
-              id="award-search-name"
-              name="name"
-              defaultValue={defaultName}
-              required
-              maxLength={64}
-              autoComplete="off"
-              disabled={pending}
-              placeholder={t('searchNamePlaceholder')}
-            />
-          </FieldContent>
-        </Field>
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] md:items-end">
         <Field>
           <FieldLabel htmlFor="award-search-school">
             {t('searchSchool')}
@@ -68,6 +53,21 @@ export default function AwardSearchForm({ defaultName, defaultSchool }: Props) {
               disabled={pending}
               placeholder={t('searchSchoolPlaceholder')}
               ariaLabel={t('searchSchool')}
+            />
+          </FieldContent>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="award-search-name">{t('searchName')}</FieldLabel>
+          <FieldContent>
+            <Input
+              id="award-search-name"
+              name="name"
+              defaultValue={defaultName}
+              required
+              maxLength={64}
+              autoComplete="off"
+              disabled={pending}
+              placeholder={t('searchNamePlaceholder')}
             />
           </FieldContent>
         </Field>

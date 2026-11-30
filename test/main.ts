@@ -86,6 +86,41 @@ describe('App', () => {
         Root.creditionals = cookie;
     });
 
+    it('Saves super administrator award identity without a contestant ID', async () => {
+        const userModel = global.Hydro.model.user;
+        const original = await userModel.coll.findOne({ _id: 2 });
+        assert.ok(original);
+        try {
+            await userModel.setSuperAdmin(2);
+            const saved = await agent.post('/home/award')
+                .set('Accept', 'application/json')
+                .send({ operation: 'realname', school: 'Test School', realName: 'Test User' })
+                .expect(200);
+            assert.equal(saved.body.url, '/home/award');
+            const identity = await agent.get('/home/award').set('Accept', 'application/json').expect(200);
+            assert.equal(identity.body.school, 'Test School');
+            assert.equal(identity.body.realName, 'Test User');
+            assert.equal(identity.body.needsRealname, false);
+            assert.equal(identity.body.bound, null);
+
+            const invalidBind = await agent.post('/home/award')
+                .set('Accept', 'application/json')
+                .send({})
+                .expect(403);
+            assert.equal(invalidBind.body.error.name, 'ValidationError');
+            assert.deepEqual(invalidBind.body.error.params, ['oierId']);
+        } finally {
+            await userModel.setById(2, {
+                priv: original.priv,
+                ...(original.realName === undefined ? {} : { realName: original.realName }),
+                ...(original.realnameSchool === undefined ? {} : { realnameSchool: original.realnameSchool }),
+            }, {
+                ...(original.realName === undefined ? { realName: '' as const } : {}),
+                ...(original.realnameSchool === undefined ? { realnameSchool: '' as const } : {}),
+            });
+        }
+    });
+
     it('Navigation JSON exposes the first realname submission time during grace', async () => {
         const originalUser = await global.Hydro.model.user.getById('system', 2);
         const originalState = {

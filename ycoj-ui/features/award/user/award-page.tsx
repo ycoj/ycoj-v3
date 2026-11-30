@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/table';
+import { throwBackendError } from '@/shared/lib/backend-response';
 import type { AwardPageData } from '@/shared/types/award';
 import { Award, LoaderCircle, ShieldAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -34,7 +35,8 @@ export default function AwardPage({ data }: { data: AwardPageData }) {
   const bind = async (id: number) => {
     setSubmitting(id);
     try {
-      await ClientApis.Award.bindAward(id).send();
+      const response = await ClientApis.Award.bindAward(id).send();
+      throwBackendError(response);
       toast.success(t('bound'));
       router.refresh();
     } catch (error) {

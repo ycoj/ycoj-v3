@@ -3,16 +3,19 @@ import type {
   AwardMutationResponse,
   AwardSchoolOption,
 } from '@/shared/types/award';
+import type { Errorable } from '@/shared/types/error';
 
 export type AwardSchoolSearchResponse = {
   schools: AwardSchoolOption[];
 };
 
 export const bindAward = (oierId: number) =>
-  clientRequest.Post<AwardMutationResponse>('/home/award', { oierId });
+  clientRequest.Post<Errorable<AwardMutationResponse>>('/home/award', {
+    oierId,
+  });
 
 export const supplementAwardRealname = (realName: string, school: string) =>
-  clientRequest.Post<AwardMutationResponse>('/home/award', {
+  clientRequest.Post<Errorable<AwardMutationResponse>>('/home/award', {
     operation: 'realname',
     realName,
     school,

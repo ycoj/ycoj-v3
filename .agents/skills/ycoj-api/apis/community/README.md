@@ -19,7 +19,7 @@
 | `/home/domain/create` GET/POST | `{id:"school",name:"School",bulletin:"…",avatar:"…"}` | Form/redirect; `PRIV_CREATE_DOMAIN`. |
 | `/home/realname` GET/POST | POST `{realName:"张三",school:"第一中学"}`. | Form/redirect; profile privilege. Unverified users allowed. |
 | `/home/realname/result` GET | no arguments | Status HTML; profile privilege. Unverified users allowed. |
-| `/home/award` GET/POST, `/home/award/schools` GET | GET `?name=张三&school=第一中学&page=1` or `/home/award/schools?q=师大附中`; POST `{oierId:12}` or `{operation:"realname",realName,school}`. | HTML/JSON/redirect; profile privilege. Binding requires an approved real name; super administrators may save their own award real-name information. |
+| `/home/award` GET/POST, `/home/award/schools` GET | GET `?name=张三&school=第一中学&page=1` or `/home/award/schools?q=师大附中`. POST `{oierId:12}` binds a contestant, and POST `{operation:"realname",school,realName}` saves identity information. | HTML/JSON/redirect, profile privilege. Binding requires an approved real name. Super administrators may save their own award real-name information. |
 | `/home/messages` GET/POST | UI operations include message content and `messageId:ObjectId`; e.g. `{operation:"delete",messageId:"66…"}`. | HTML/redirect; profile privilege. |
 
 ## Discussion routes

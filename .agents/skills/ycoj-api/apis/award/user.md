@@ -22,7 +22,7 @@ Description: bind one contestant to the account. Request `type Input={oierId:num
 
 ## POST `realname`
 
-Description: let a super administrator supplement or correct the real-name information used for award certification without creating a review application. Request `type Realname={operation:"realname";realName:string;school:string}`, example `{"operation":"realname","realName":"张三","school":"第一中学"}`. Response `type Redirect={url:string}`, example `{"url":"/home/award"}`. Requires `PRIV_ALL`; other users receive `PrivilegeError` (403). The caller must not already have `oierId`, otherwise `AwardAlreadyBoundError` (403) is returned. The name is normalized and must be 2–64 characters; the school is normalized and must be 2–128 characters. Saves `user.realName` and `user.realnameSchool` without changing `realnameStatus`. Rate limit: 5 saves per 60 seconds per user.
+Description: let a super administrator supplement or correct the real-name information used for award certification without creating a review application. Request `type Realname={operation:"realname";school:string;realName:string}`, example `{"operation":"realname","school":"第一中学","realName":"张三"}`. Only the bind request requires a contestant ID. Response `type Redirect={url:string}`, example `{"url":"/home/award"}`. Requires `PRIV_ALL`; other users receive `PrivilegeError` (403). The caller must not already have `oierId`, otherwise `AwardAlreadyBoundError` (403) is returned. The school is normalized and must be 2–128 characters; the name is normalized and must be 2–64 characters. Saves `user.realName` and `user.realnameSchool` without changing `realnameStatus`. Rate limit: 5 saves per 60 seconds per user.
 
 ## `GET /user/:uid` (awards tab)
 

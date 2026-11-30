@@ -18,11 +18,13 @@ import {
   FieldLabel,
 } from '@/shared/components/ui/field';
 import { Input } from '@/shared/components/ui/input';
+import { throwBackendError } from '@/shared/lib/backend-response';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LoaderCircle, Save } from 'lucide-react';
+import { ArrowRight, LoaderCircle, Save } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { Controller, useForm } from 'react-hook-form';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 
@@ -43,6 +45,9 @@ export default function AwardIdentityForm({
   const t = useTranslations('award');
   const realname = useTranslations('realname');
   const router = useRouter();
+  const [step, setStep] = useState<'school' | 'name'>('school');
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusOnStepChange = useRef(false);
   const schema = z.object({
     realName: z
       .string()
@@ -61,6 +66,7 @@ export default function AwardIdentityForm({
     handleSubmit,
     register,
     setError,
+    trigger,
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -68,13 +74,23 @@ export default function AwardIdentityForm({
       school: defaultSchool,
     },
   });
+  const school = useWatch({ control, name: 'school' });
 
-  const onSubmit = async (values: FormValues) => {
+  useEffect(() => {
+    if (!focusOnStepChange.current) return;
+    const fieldId = step === 'school' ? 'school' : 'name';
+    formRef.current
+      ?.querySelector<HTMLInputElement>(`#award-identity-${fieldId}`)
+      ?.focus();
+  }, [step]);
+
+  const save = async (values: FormValues) => {
     try {
-      await ClientApis.Award.supplementAwardRealname(
+      const response = await ClientApis.Award.supplementAwardRealname(
         values.realName,
         values.school
       ).send();
+      throwBackendError(response);
       toast.success(t('identitySaved'));
       router.refresh();
     } catch (error) {
@@ -86,6 +102,17 @@ export default function AwardIdentityForm({
             : t('identityFailed'),
       });
     }
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    if (step === 'name') {
+      await handleSubmit(save)(event);
+      return;
+    }
+    event.preventDefault();
+    if (!(await trigger('school'))) return;
+    focusOnStepChange.current = true;
+    setStep('name');
   };
 
   return (
@@ -100,30 +127,15 @@ export default function AwardIdentityForm({
       </CardHeader>
       <CardContent>
         <form
-          className="space-y-4"
-          onSubmit={handleSubmit(onSubmit)}
+          ref={formRef}
+          className="max-w-lg space-y-4"
+          onSubmit={submit}
           noValidate
         >
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field data-invalid={!!errors.realName}>
-              <FieldLabel htmlFor="award-identity-name">
-                {t('identityName')}
-              </FieldLabel>
-              <FieldContent>
-                <Input
-                  id="award-identity-name"
-                  autoComplete="name"
-                  maxLength={64}
-                  disabled={isSubmitting}
-                  aria-invalid={!!errors.realName}
-                  {...register('realName')}
-                />
-                <FieldDescription>
-                  {realname('form.realNameHelp')}
-                </FieldDescription>
-                <FieldError errors={[errors.realName]} />
-              </FieldContent>
-            </Field>
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {t('identityStep', { step: step === 'school' ? 1 : 2 })}
+          </p>
+          {step === 'school' ? (
             <Field data-invalid={!!errors.school}>
               <FieldLabel htmlFor="award-identity-school">
                 {t('identitySchool')}
@@ -144,30 +156,77 @@ export default function AwardIdentityForm({
                     />
                   )}
                 />
-                <FieldDescription>
-                  {realname('form.schoolHelp')}
-                </FieldDescription>
+                <FieldDescription>{t('identitySchoolHelp')}</FieldDescription>
                 <FieldError errors={[errors.school]} />
               </FieldContent>
             </Field>
-          </div>
-          {errors.root?.serverError?.message && (
-            <p
-              className="text-sm text-destructive"
-              role="alert"
-              data-llm-text={errors.root.serverError.message}
-            >
-              {errors.root.serverError.message}
-            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-end justify-between gap-2 rounded-md bg-muted px-3 py-2">
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">
+                    {t('identitySchool')}
+                  </p>
+                  <p className="text-sm font-medium break-words">
+                    {school.trim()}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={isSubmitting}
+                  onClick={() => setStep('school')}
+                >
+                  {t('identityChangeSchool')}
+                </Button>
+              </div>
+              <Field data-invalid={!!errors.realName}>
+                <FieldLabel htmlFor="award-identity-name">
+                  {t('identityName')}
+                </FieldLabel>
+                <FieldContent>
+                  <Input
+                    id="award-identity-name"
+                    autoComplete="name"
+                    maxLength={64}
+                    disabled={isSubmitting}
+                    aria-invalid={!!errors.realName}
+                    aria-describedby="award-identity-name-help"
+                    {...register('realName')}
+                  />
+                  <FieldDescription id="award-identity-name-help">
+                    {t('identityNameHelp')}
+                  </FieldDescription>
+                  <FieldError errors={[errors.realName]} />
+                </FieldContent>
+              </Field>
+              {errors.root?.serverError?.message && (
+                <p
+                  className="text-sm text-destructive"
+                  role="alert"
+                  data-llm-text={errors.root.serverError.message}
+                >
+                  {errors.root.serverError.message}
+                </p>
+              )}
+            </>
           )}
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? (
-              <LoaderCircle className="animate-spin" />
-            ) : (
-              <Save />
-            )}
-            {isSubmitting ? t('identitySaving') : t('identitySave')}
-          </Button>
+          {step === 'school' ? (
+            <Button type="submit">
+              {t('identityNext')}
+              <ArrowRight />
+            </Button>
+          ) : (
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? (
+                <LoaderCircle className="animate-spin" />
+              ) : (
+                <Save />
+              )}
+              {isSubmitting ? t('identitySaving') : t('identitySave')}
+            </Button>
+          )}
         </form>
       </CardContent>
     </Card>

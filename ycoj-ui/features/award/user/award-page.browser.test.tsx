@@ -109,6 +109,8 @@ describe('AwardPage', () => {
     expect(
       screen.queryByText('Real-name information for award certification')
     ).not.toBeInTheDocument();
+    await user.tab();
+    expect(screen.getByLabelText('School')).toHaveFocus();
 
     await user.clear(screen.getByLabelText('Name'));
     await user.type(screen.getByLabelText('Name'), 'Bob Li');
@@ -133,12 +135,16 @@ describe('AwardPage', () => {
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
   });
 
-  it('asks a super administrator to save real-name information first', async () => {
+  it('guides a super administrator from school to name before searching', async () => {
     const user = userEvent.setup();
     const send = vi.fn().mockResolvedValue({ url: '/home/award' });
     mocks.supplementAwardRealname.mockReturnValue({ send });
+    mocks.searchAwardSchools.mockReturnValue({
+      send: vi.fn().mockResolvedValue({ schools: [{ name: 'First School' }] }),
+    });
     renderPage({
       realName: '',
+      school: '',
       filterName: '',
       filterSchool: '',
       needsRealname: true,
@@ -157,8 +163,30 @@ describe('AwardPage', () => {
     expect(
       screen.queryByRole('button', { name: 'Search' })
     ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Legal name')).not.toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 2')).toBeVisible();
 
+    await user.click(screen.getByRole('button', { name: 'Continue to name' }));
+    expect(
+      await screen.findByText('School name must be at least 2 characters')
+    ).toBeVisible();
+    await user.type(screen.getByLabelText('School'), 'First');
+    await user.click(
+      await screen.findByRole('option', { name: 'First School' })
+    );
+    await user.click(screen.getByRole('button', { name: 'Continue to name' }));
+
+    expect(screen.getByText('Step 2 of 2')).toBeVisible();
+    expect(screen.getByText('First School')).toBeVisible();
+    expect(screen.getByLabelText('Legal name')).toHaveFocus();
     await user.type(screen.getByLabelText('Legal name'), 'Alice Zhang');
+    await user.click(screen.getByRole('button', { name: 'Change school' }));
+    expect(screen.getByLabelText('School')).toHaveFocus();
+    await user.clear(screen.getByLabelText('School'));
+    await user.type(screen.getByLabelText('School'), 'Example High School');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Continue to name' }));
+    expect(screen.getByLabelText('Legal name')).toHaveValue('Alice Zhang');
     await user.click(screen.getByRole('button', { name: 'Save information' }));
 
     await waitFor(() =>
@@ -169,6 +197,29 @@ describe('AwardPage', () => {
     );
     expect(send).toHaveBeenCalledOnce();
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
+  });
+
+  it('shows a backend save failure and keeps the identity form open', async () => {
+    const user = userEvent.setup();
+    mocks.supplementAwardRealname.mockReturnValue({
+      send: vi.fn().mockResolvedValue({
+        error: {
+          message: 'School {0} is invalid.',
+          params: ['Example High School'],
+        },
+      }),
+    });
+    renderPage({ canSupplementRealname: true });
+
+    await user.click(screen.getByRole('button', { name: 'Continue to name' }));
+    await user.click(screen.getByRole('button', { name: 'Save information' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'School Example High School is invalid.'
+    );
+    expect(screen.getByLabelText('Legal name')).toHaveValue('Alice Zhang');
+    expect(mocks.success).not.toHaveBeenCalled();
+    expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
   it('points unverified users to real-name verification', () => {

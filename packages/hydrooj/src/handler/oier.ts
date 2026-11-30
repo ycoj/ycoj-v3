@@ -1,12 +1,12 @@
-import { type Filter } from 'mongodb';
+import type { Filter } from 'mongodb';
 import { Context } from '../context';
-import { AwardAlreadyBoundError, AwardRealnameRequiredError } from '../error';
+import { AwardAlreadyBoundError, AwardRealnameRequiredError, ValidationError } from '../error';
 import {
     isRealnameVerified, isSuperAdmin, normalizeRealnameField, parseRealnameFields,
 } from '../lib/realname';
 import { PRIV } from '../model/builtin';
-import * as oier from '../model/oier';
 import type { OierDoc, OierRecordDoc } from '../model/oier';
+import * as oier from '../model/oier';
 import user from '../model/user';
 import {
     Handler, param, Types,
@@ -62,7 +62,7 @@ class HomeAwardHandler extends Handler {
         const rawName = typeof query.name === 'string'
             ? normalizeRealnameField(query.name).slice(0, 64)
             : '';
-        const hasSchoolFilter = Object.prototype.hasOwnProperty.call(query, 'school');
+        const hasSchoolFilter = Object.hasOwn(query, 'school');
         const rawSchool = typeof query.school === 'string' ? query.school.trim().slice(0, 128) : '';
         const legacyOthers = query.others === '1' || query.others === 'true';
         const page = Math.max(1, Number.parseInt(String(query.page ?? '1'), 10) || 1);
@@ -91,13 +91,16 @@ class HomeAwardHandler extends Handler {
         };
     }
 
-    @param('oierId', Types.Int)
-    async post({ }, oierId: number) {
+    async post({ oierId }: Handler['args']) {
+        // The framework runs post before the named operation.
+        if (this.request.body?.operation) return;
+        const [convert, validate] = Types.Int;
+        if (oierId == null || !validate(oierId)) throw new ValidationError('oierId');
         await this.limitRate('award_bind', 60, 5, '{{user}}');
         if (!isRealnameVerified(this.user) || !this.user.realName) throw new AwardRealnameRequiredError();
         await oier.bind(
             this.user._id,
-            oierId,
+            convert(oierId),
             this.user.realName,
             this.user.realnameSchool || this.user.school || '',
         );
